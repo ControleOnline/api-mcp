@@ -1,0 +1,25 @@
+{
+  "version": "1.10.346",
+  "rc": 1,
+  "branch": "rc/1.10.346-rc.1",
+  "baseMaster": "99d2009f3b8a489e2f9be592e175706da51c8c0d",
+  "baseTag": "v1.10.345",
+  "tasks": [
+    534,
+    75
+  ],
+  "taskRepository": "ControleOnline/api-platform-integration",
+  "frozen": true,
+  "repositories": {
+    "ControleOnline/api-community": "99d2009f3b8a489e2f9be592e175706da51c8c0d",
+    "ControleOnline/api-platform-integration": "d935e168b5cadb3fbfb74e127403f15b3f7203b2",
+    "ControleOnline/api-platform-products": "9b93db75f1de7f36580517557db1e50b3738ea92"
+  },
+  "modules": {
+    "controleonline/integration": "1.0.117",
+    "controleonline/products": "1.0.25"
+  },
+  "preserves": "1.10.345 (bloco 3) com integration 1.0.117 (+ comando fulfillment:shipments) e products 1.0.25 (comando de vitrine por DBAL)",
+  "policy": "agents-brain-community#649 / ordem Luiz 26/12 18:22 (bloco 3 Jagunços/ML)",
+  "force_deploy": true
+}
