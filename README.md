@@ -3,6 +3,17 @@
 # API - Controle Online
 API - Controle Online
 
+## api-mcp: serviço próprio do MCP (mcp.controleonline.com)
+
+Este repositório é um fork do `api-community` que publica só o MCP da Controle Online em
+`mcp.controleonline.com` ([api-platform-mcp#277](https://github.com/ControleOnline/api-platform-mcp/issues/277)),
+para que deploy, reinício ou queda da API principal não derrubem o MCP. O endereço atual
+`https://api.controleonline.com/mcp` continua no ar até os conectores migrarem.
+
+Hospedagem, DNS, `.env.local`, banco próprio, OAuth/discovery e monitoramento:
+[docs/technical/mcp-service-hosting.md](docs/technical/mcp-service-hosting.md).
+
+
 ### Cadastro inicial (auto-cadastro)
 
 Os endpoints públicos de cadastro inicial aceitos pelo backend são:
