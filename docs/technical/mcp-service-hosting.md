@@ -26,16 +26,13 @@ whatsapp-sdk (service injection and Doctrine associations), so none of those can
 
 ## Updating from api-community
 
-The history is linked to `api-community`, so its `master` merges normally:
-
-```
-git remote add upstream https://github.com/ControleOnline/api-community.git
-git fetch upstream master && git merge upstream/master
-```
+Run `bin/update-from-api-community` on a task branch: it merges the current `api-community` master as one
+snapshot commit, keeping a common ancestor for the next update. The full history is not here because GitHub blocks
+pushing old commits that contain secrets.
 
 Files that belong to this fork, the only ones where a conflict is expected: `composer.json`,
 `config/bundles.php`, `config/packages/{doctrine_migrations,zz_vendor_api_platform_paths,zz_vendor_entity_paths,zz_mcp_service}.yaml`,
-`src/Mcp/`, `tests/Mcp/`, `.github/workflows/deploy.yml`, `.release/`, `README.md` and this document. In a
+`src/Mcp/`, `tests/Mcp/`, `bin/update-from-api-community`, `.github/workflows/deploy.yml`, `.release/`, `README.md` and this document. In a
 `composer.json` conflict, keep the upstream versions and leave the three removed modules out.
 
 ## Environments
