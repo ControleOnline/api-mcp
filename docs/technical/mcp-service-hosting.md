@@ -55,48 +55,19 @@ Files that belong to this fork, the only ones where a conflict is expected: `com
 
 ## Environment
 
-Only production: a push to `master` (or `workflow_dispatch` on it) runs `.github/workflows/deploy.yml`, which updates
-`/home/mcp/apps/production` on vps66769 and checks `GET /health` three times in a row.
+Only production, on shared hosting at Locaweb (its own site, PHP 8.5). A push to `master` runs
+`.github/workflows/deploy.yml`: it builds the package (`scripts/package-locaweb.sh`), sends it by SFTP to
+`~/releases/<sha>` and replaces `public_html/index.php`, which selects the release. Then it checks the origin.
 
-## Host (Locaweb VPS vps66769, same recipe as api-auth)
-
-- Linux user `mcp` with key-only login, group `www-data`; home `/home/mcp` mode `750`.
-- php-fpm pool `/etc/php/8.5/fpm/pool.d/mcp.conf`: `user = mcp`, socket
-  `/run/php/php8.5-fpm-mcp.sock`, `pm = ondemand`. The pool is separate from api-auth and from
-  every other app, so a restart of another pool does not affect the MCP.
-- nginx vhost, `root /home/mcp/apps/production/public`, front controller `index.php` on the
-  `mcp` socket, `/.well-known/acme-challenge/` served from `/var/www/html`, TLS by certbot.
-  Do **not** serve `/.well-known/oauth-*` from nginx. Symfony answers it.
-- SSH to vps66769 is open only from the gateway. The workflow jumps with the password jump user
-  (`staging`, TeamPass item 49), because the key-only jump users don't accept passwords.
+- Rollback: run the workflow with `release` = the previous sha (the last releases stay on the host).
+- No database, no `.env.local` and no secret of the API: the package carries only public defaults.
+- Only `public_html` is served. The code stays outside it.
+- Plain FTP on this host has no encryption: use SFTP.
 
 ## DNS
 
-Create `mcp` in the Cloudflare zone `controleonline.com` as
-`CNAME vps66769.publiccloud.com.br`, **DNS only** (no proxy). Proxying would break the MCP
-streaming responses and OAuth. Create the record before running certbot.
-
-## Server-side `.env.local` (not in git)
-
-The deploy fails when `/home/mcp/apps/production/.env.local` is missing. Keys:
-
-| Key | Value |
-| --- | --- |
-| `APP_ENV` | `prod` |
-| `APP_SECRET` | **same value as api-community**: the API signs the access tokens (HS256) and this service validates them |
-| `OAUTH_AUTHORIZATION_SERVER`, `OAUTH_RESOURCE` | default `https://api.controleonline.com` and `https://mcp.controleonline.com` |
-| `TENANCY_LOCALHOST_HOST` | real host of the servers registered as `localhost` (the main API machine) |
-| `APP_DOMAIN` | `mcp.controleonline.com`. Fallback issuer only |
-| `MULTI_TENANCY` | `1` |
-| `TENANCY_SECRET` | same value as api-community, because it decrypts the tenant credentials stored in `servers` |
-| `DATABASE_*` | the platform's multi-tenancy registry |
-| `APP_TIMEZONE`, `CORS_ALLOW_ORIGIN`, `LOCK_DSN`, `MESSENGER_TRANSPORT_DSN`, `MAILER_DSN` | same meaning as api-community; `LOCK_DSN=flock` is enough on one node |
-
-## Database
-
-The MCP has no registry of its own: it reads the same `tenancies`/`servers` as the API. A row for
-`mcp.controleonline.com` must point at the server of the tenant it serves. The URL has no tenant
-segment, so this host serves only that tenant. No migrations run from this repo.
+`mcp` in the Cloudflare zone, proxied, `CNAME` to the site's `websiteseguro.com` name, which has a valid certificate
+at the origin (the zone uses SSL `strict`). Cloudflare issues the public certificate.
 
 ## Authentication
 
@@ -115,5 +86,4 @@ After the first green production deploy, add `https://mcp.controleonline.com/hea
 
 ## GitHub secrets (repo api-mcp, environment `production`)
 
-`MCP_SSH_HOST` (vps66769), `MCP_SSH_USER` (`mcp`), `MCP_SSH_KEY` (private key for `mcp`, kept in
-TeamPass), `JUMP_HOST`, `JUMP_USER`, `JUMP_PASS` (gateway, TeamPass item 49).
+`MCP_FTP_HOST`, `MCP_FTP_USER`, `MCP_FTP_PASSWORD` (TeamPass, item "MCP").
