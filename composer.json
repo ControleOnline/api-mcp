@@ -7,7 +7,7 @@
         "ext-ctype": "*",
         "ext-iconv": "*",
         "controleonline/healthcheck-sdk": "1.1.1",
-        "controleonline/mcp": "1.0.89-rc.1",
+        "controleonline/mcp": "1.0.89-beta.1144.1",
         "symfony/console": "^8.1",
         "symfony/dotenv": "^8.1",
         "symfony/framework-bundle": "^8.1",
