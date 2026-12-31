@@ -1,25 +1,17 @@
 {
-  "version": "1.10.346",
+  "version": "1.10.389",
   "rc": 1,
-  "branch": "rc/1.10.346-rc.1",
-  "baseMaster": "99d2009f3b8a489e2f9be592e175706da51c8c0d",
-  "baseTag": "v1.10.345",
-  "tasks": [
-    534,
-    75
-  ],
-  "taskRepository": "ControleOnline/api-platform-integration",
+  "branch": "rc/1.10.389-rc.1",
+  "baseMaster": "7b47f845e9f6e47eb195309271ae14d521f673c7",
+  "tasks": [2442],
+  "coveredIssues": ["ControleOnline/app-community#2442"],
+  "taskRepository": "ControleOnline/app-community",
   "frozen": true,
   "repositories": {
-    "ControleOnline/api-community": "99d2009f3b8a489e2f9be592e175706da51c8c0d",
-    "ControleOnline/api-platform-integration": "d935e168b5cadb3fbfb74e127403f15b3f7203b2",
-    "ControleOnline/api-platform-products": "9b93db75f1de7f36580517557db1e50b3738ea92"
+    "ControleOnline/api-community": "7b47f845e9f6e47eb195309271ae14d521f673c7",
+    "ControleOnline/api-platform-multi-tenancy": "3361d43d39efacd19902d42b65e661e4c0edd6d9"
   },
-  "modules": {
-    "controleonline/integration": "1.0.117",
-    "controleonline/products": "1.0.25"
-  },
-  "preserves": "1.10.345 (bloco 3) com integration 1.0.117 (+ comando fulfillment:shipments) e products 1.0.25 (comando de vitrine por DBAL)",
-  "policy": "agents-brain-community#649 / ordem Luiz 26/12 18:22 (bloco 3 Jagunços/ML)",
+  "modules": {"controleonline/multi-tenancy": "1.0.16-rc.1"},
+  "preserves": "master 1.10.388. Só um pin muda: multi-tenancy 1.0.15-rc.1 -> 1.0.16-rc.1 (tenancy em servidor já cadastrado, sem senha; On Act). Produção autorizada pelo Kim 30/12.",
   "force_deploy": true
 }
