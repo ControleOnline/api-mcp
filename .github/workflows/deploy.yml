@@ -1,28 +1,20 @@
-# api-mcp deploy (mcp.controleonline.com, ControleOnline/api-platform-mcp#277).
+# api-mcp deploy (mcp.controleonline.com): shared hosting at Locaweb, its own site (ControleOnline/api-community#1144).
 #
-# api-mcp is a fork of api-community that serves only the Controle Online MCP, so a
-# deploy, restart or outage of the main API (api.controleonline.com) does not take the
-# MCP down. It does NOT share the api-community hosts: the inherited pipeline targeted
-# /var/www/api-community and s.controleonline.com, and running it here would overwrite
-# the api-community staging tree. This pipeline deploys only to the api-mcp target:
+# The package is built here (the host has no composer) and sent by SFTP to ~/releases/<sha>. public_html/index.php,
+# sent last, selects the release: until then the previous one keeps answering, and it stays there for a rollback
+# (run this workflow again with "release" = the previous sha).
 #
-#   host:     Locaweb VPS vps66769 (nginx + php8.5-fpm pool "mcp"), same recipe as api-auth
-#   access:   SSH is open only to the gateway ssh.controleonline.com, so the runner
-#             jumps through it (password jump user, like api-auth)
-#   user:     mcp (key-only login), apps under /home/mcp/apps/production
-#   config:   /home/mcp/apps/production/.env.local lives on the server; the deploy fails if
-#             it is missing (contract: docs/technical/mcp-service-hosting.md)
-#   database: none. Everything comes from the API over HTTP.
-#
-# There is only production: pushes to master deploy to https://mcp.controleonline.com/.
-#
-# Secrets: MCP_SSH_HOST, MCP_SSH_USER, MCP_SSH_KEY, JUMP_HOST, JUMP_USER, JUMP_PASS.
+# Secrets (environment production): MCP_FTP_HOST, MCP_FTP_USER, MCP_FTP_PASSWORD. The app itself has no secret.
 name: Deploy
 
 on:
   push:
     branches: [master]
   workflow_dispatch:
+    inputs:
+      release:
+        description: "Only point to a release already on the host (rollback)"
+        required: false
 
 permissions:
   contents: read
@@ -31,98 +23,70 @@ concurrency:
   group: deploy-production
   cancel-in-progress: false
 
-jobs:
-  configure:
-    name: "1 · Configure environment"
-    runs-on: ubuntu-latest
-    outputs:
-      env: ${{ steps.set.outputs.env }}
-      branch: ${{ steps.set.outputs.branch }}
-      app_dir: ${{ steps.set.outputs.app_dir }}
-      health_url: ${{ steps.set.outputs.health_url }}
-    steps:
-      - id: set
-        env:
-          REF: ${{ github.ref_name }}
-        run: |
-          case "$REF" in
-            master)
-              echo "env=master" >> "$GITHUB_OUTPUT"
-              echo "branch=master" >> "$GITHUB_OUTPUT"
-              echo "app_dir=/home/mcp/apps/production" >> "$GITHUB_OUTPUT"
-              echo "health_url=https://mcp.controleonline.com/health" >> "$GITHUB_OUTPUT"
-              ;;
-            *)
-              echo "Unsupported target: $REF" >&2; exit 1 ;;
-          esac
+env:
+  ORIGIN_URL: https://mcpcontroleonlin1.websiteseguro.com
 
+jobs:
   deploy:
-    name: "2 · Deploy"
-    needs: configure
+    name: "Deploy"
+    if: github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     environment: production
     steps:
-      - name: Validate required secrets
-        run: |
-          for s in MCP_SSH_HOST MCP_SSH_USER MCP_SSH_KEY JUMP_HOST JUMP_USER JUMP_PASS; do
-            eval "v=\${$s}"; test -n "$v" || { echo "Missing secret $s" >&2; exit 1; }
-          done
-        env:
-          MCP_SSH_HOST: ${{ secrets.MCP_SSH_HOST }}
-          MCP_SSH_USER: ${{ secrets.MCP_SSH_USER }}
-          MCP_SSH_KEY: ${{ secrets.MCP_SSH_KEY }}
-          JUMP_HOST: ${{ secrets.JUMP_HOST }}
-          JUMP_USER: ${{ secrets.JUMP_USER }}
-          JUMP_PASS: ${{ secrets.JUMP_PASS }}
-
-      - name: Update the app on the host
-        uses: appleboy/ssh-action@v1.2.0
-        env:
-          DEPLOY_BRANCH: ${{ needs.configure.outputs.branch }}
-          APP_DIR: ${{ needs.configure.outputs.app_dir }}
-          DEPLOY_SHA: ${{ github.sha }}
+      - uses: actions/checkout@v5
+      - uses: shivammathur/setup-php@v2
         with:
-          host: ${{ secrets.MCP_SSH_HOST }}
-          username: ${{ secrets.MCP_SSH_USER }}
-          key: ${{ secrets.MCP_SSH_KEY }}
-          proxy_host: ${{ secrets.JUMP_HOST }}
-          proxy_username: ${{ secrets.JUMP_USER }}
-          proxy_password: ${{ secrets.JUMP_PASS }}
-          command_timeout: 30m
-          envs: DEPLOY_BRANCH,APP_DIR,DEPLOY_SHA
-          script: |
-            set -euo pipefail
-            export PATH="$HOME/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
-            if [ ! -d "$APP_DIR/.git" ]; then
-              git clone --branch "$DEPLOY_BRANCH" https://github.com/ControleOnline/api-mcp.git "$APP_DIR"
-            fi
-            cd "$APP_DIR"
-            test -f .env.local || { echo "Missing $APP_DIR/.env.local (server-side config)" >&2; exit 1; }
-            git fetch --prune origin "$DEPLOY_BRANCH"
-            git reset --hard "origin/$DEPLOY_BRANCH"
-            HEAD_SHA="$(git rev-parse HEAD)"
-            if [ "$HEAD_SHA" != "$DEPLOY_SHA" ]; then
-              echo "Branch moved during the deploy: host $HEAD_SHA, run $DEPLOY_SHA" >&2
-              exit 1
-            fi
-            # composer.lock lives only on the host: refresh it when composer.json changes.
-            if ! composer validate --no-check-publish --no-interaction >/dev/null 2>&1; then
-              composer update --no-dev --no-interaction --no-progress --no-scripts --optimize-autoloader
-            fi
-            composer install --no-dev --no-interaction --no-progress --optimize-autoloader --no-scripts
-            php bin/console cache:clear --no-interaction
-            echo "Deployed $HEAD_SHA to $APP_DIR"
+          php-version: '8.5'
+          coverage: none
+          tools: composer:v2
 
-      - name: Health check
+      - name: Choose the release
+        id: rel
         env:
-          HEALTH_URL: ${{ needs.configure.outputs.health_url }}
+          WANTED: ${{ inputs.release }}
+        run: |
+          name="${WANTED:-${GITHUB_SHA::12}}"
+          echo "$name" | grep -Eq '^[0-9a-f]{12}$' || { echo "::error::invalid release"; exit 1; }
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+
+      - name: Build
+        run: |
+          composer install --no-dev --no-interaction --no-progress --prefer-dist --optimize-autoloader --no-scripts
+          sh scripts/package-locaweb.sh "$RUNNER_TEMP/pkg" "${{ steps.rel.outputs.name }}"
+          cd "$RUNNER_TEMP/pkg/releases/${{ steps.rel.outputs.name }}"
+          APP_ENV=prod APP_DEBUG=0 php bin/console about --no-debug >/dev/null
+          rm -rf var/cache var/log
+
+      - name: Send
+        env:
+          HOST: ${{ secrets.MCP_FTP_HOST }}
+          USER_NAME: ${{ secrets.MCP_FTP_USER }}
+          LFTP_PASSWORD: ${{ secrets.MCP_FTP_PASSWORD }}
+          RELEASE: ${{ steps.rel.outputs.name }}
+          ROLLBACK: ${{ inputs.release }}
+        run: |
+          set -eu
+          test -n "$HOST" && test -n "$USER_NAME" && test -n "$LFTP_PASSWORD" || { echo "::error::missing MCP_FTP_* secrets"; exit 1; }
+          sudo apt-get install -y -qq lftp >/dev/null
+          run() { lftp --env-password -u "$USER_NAME" "sftp://$HOST" -e "set cmd:fail-exit true; set sftp:auto-confirm yes; set net:max-retries 3; $1; bye"; }
+          cd "$RUNNER_TEMP/pkg"
+          if [ -n "$ROLLBACK" ]; then
+            run "cls releases/$RELEASE/public/index.php"
+          else
+            run "mkdir -p -f releases; mirror -R --no-perms --parallel=6 releases/$RELEASE releases/$RELEASE"
+          fi
+          run "put -O public_html public_html/.htaccess; put -O public_html public_html/robots.txt; put -O public_html public_html/favicon.ico; put -O public_html public_html/index.php"
+
+      - name: Check the origin
         run: |
           ok=0
-          for i in $(seq 1 30); do
-            code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$HEALTH_URL" || true)"
-            echo "$(date -u +%H:%M:%S) $HEALTH_URL → ${code:-no response}"
-            if [ "$code" = "200" ]; then ok=$((ok+1)); [ "$ok" -ge 3 ] && exit 0; else ok=0; fi
-            sleep 10
+          for i in $(seq 1 24); do
+            body="$(curl -s --max-time 15 "$ORIGIN_URL/health" || true)"
+            if echo "$body" | grep -q '"status":"ok"' && echo "$body" | grep -q '${{ steps.rel.outputs.name }}'; then ok=$((ok+1)); [ "$ok" -ge 3 ] && break; else ok=0; fi
+            sleep 5
           done
-          echo "::error::$HEALTH_URL did not answer 200 three times in a row within 5 minutes"
-          exit 1
+          [ "$ok" -ge 3 ] || { echo "::error::the origin did not answer with this release"; exit 1; }
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{}' "$ORIGIN_URL/")" = 401
+          test "$(curl -s -o /dev/null -w '%{http_code}' "$ORIGIN_URL/orders")" = 404
+          test "$(curl -s -o /dev/null -w '%{http_code}' "$ORIGIN_URL/.env")" = 404

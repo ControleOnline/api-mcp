@@ -46,5 +46,18 @@ jobs:
       - name: Verify the MCP service
         run: composer test
 
+      - name: Build and serve the hosting package
+        # Same package and layout as the deploy: public_html selects the release.
+        run: |
+          composer install --no-dev --no-interaction --no-progress --prefer-dist --optimize-autoloader --no-scripts
+          sh scripts/package-locaweb.sh "$RUNNER_TEMP/pkg" abcdef123456
+          php -S 127.0.0.1:8899 -t "$RUNNER_TEMP/pkg/public_html" "$RUNNER_TEMP/pkg/public_html/index.php" >/dev/null 2>&1 &
+          sleep 2
+          code() { curl -s -o /tmp/body -w '%{http_code}' -H 'Host: mcp.controleonline.com' "$@"; }
+          test "$(code http://127.0.0.1:8899/health)" = 200 && grep -q abcdef123456 /tmp/body
+          test "$(code -X POST -H 'Content-Type: application/json' -d '{}' http://127.0.0.1:8899/)" = 401
+          test "$(code http://127.0.0.1:8899/orders)" = 404
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Host: other.example' http://127.0.0.1:8899/health)" = 400
+
       - name: Check diff hygiene
         run: git diff --check

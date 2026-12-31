@@ -1,23 +1,19 @@
 {
-  "version": "0.2.0",
+  "version": "0.3.0",
   "rc": 1,
-  "branch": "rc/0.2.0-rc.1",
-  "baseMaster": "455adab1a212dd0cb83162744503daadfe4d55ea",
+  "branch": "rc/0.3.0-rc.1",
+  "baseMaster": "bad3b03e902e1fdfefc26dbe3837b2bb5d88d320",
   "tasks": [
     1144
-  ],
-  "coveredIssues": [
-    "ControleOnline/api-community#1144"
   ],
   "taskRepository": "ControleOnline/api-community",
   "frozen": true,
   "repositories": {
-    "ControleOnline/api-mcp": "455adab1a212dd0cb83162744503daadfe4d55ea"
+    "ControleOnline/api-mcp": "bad3b03e902e1fdfefc26dbe3837b2bb5d88d320"
   },
-  "sources": {
+  "composition": {
     "task-1144": [
-      "00eacf4a"
+      "5b36edc60d06ea7414cfd6d7c3ba9a091e2aaf48"
     ]
-  },
-  "validation": "master v0.1.1 + a task #1144 em um commit (PRs #7 e #8). O serviço carrega só mcp e healthcheck-sdk. Publicar DEPOIS da API 1.10.390-rc.1 com OAUTH_EXTERNAL_RESOURCES. Aguardando autorização de produção."
+  }
 }
