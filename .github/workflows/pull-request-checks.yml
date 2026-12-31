@@ -33,7 +33,7 @@ jobs:
         run: composer validate --no-check-all --no-check-publish --strict
 
       - name: Check PHP syntax
-        run: find src tests bin config -type f \( -name '*.php' -o -name '*.phtml' \) -print0 | xargs -0 -r -n1 php -l
+        run: find src/Mcp tests/Mcp config/mcp public -type f \( -name '*.php' -o -name '*.phtml' \) -print0 | xargs -0 -r -n1 php -l
 
       - name: Install reviewed backend packages
         run: composer install --no-interaction --no-progress --prefer-dist --no-scripts
@@ -43,11 +43,8 @@ jobs:
           APP_ENV: test
         run: php bin/console about --no-debug
 
-      - name: Verify waiter consumer contracts
-        run: composer test:waiter
-
-      - name: Verify complete backend suite
-        run: composer test:backend
+      - name: Verify the MCP service
+        run: composer test
 
       - name: Check diff hygiene
         run: git diff --check

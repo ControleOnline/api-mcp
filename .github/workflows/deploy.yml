@@ -9,36 +9,26 @@
 #   host:     Locaweb VPS vps66769 (nginx + php8.5-fpm pool "mcp"), same recipe as api-auth
 #   access:   SSH is open only to the gateway ssh.controleonline.com, so the runner
 #             jumps through it (password jump user, like api-auth)
-#   user:     mcp (key-only login), apps under /home/mcp/apps/<env>
-#   config:   /home/mcp/apps/<env>/.env.local lives on the server; the deploy fails if
+#   user:     mcp (key-only login), apps under /home/mcp/apps/production
+#   config:   /home/mcp/apps/production/.env.local lives on the server; the deploy fails if
 #             it is missing (contract: docs/technical/mcp-service-hosting.md)
-#   database: the platform `tenancies`/`servers` registry, shared with api-community; the
-#             MCP has no registry of its own. No migrations run here: tenant schema
-#             migrations belong to api-community.
+#   database: none. Everything comes from the API over HTTP.
 #
-# OAuth and discovery need no per-host setting: the issuer and the protected resource
-# come from the request host, so https://mcp.controleonline.com/.well-known/* answers
-# with mcp.controleonline.com while https://api.controleonline.com/mcp keeps working.
+# There is only production: pushes to master deploy to https://mcp.controleonline.com/.
 #
 # Secrets: MCP_SSH_HOST, MCP_SSH_USER, MCP_SSH_KEY, JUMP_HOST, JUMP_USER, JUMP_PASS.
 name: Deploy
 
 on:
   push:
-    branches: [dev, staging, master]
+    branches: [master]
   workflow_dispatch:
-    inputs:
-      target:
-        description: "Environment"
-        required: true
-        type: choice
-        options: [staging, master]
 
 permissions:
   contents: read
 
 concurrency:
-  group: deploy-${{ github.event.inputs.target || github.ref_name }}
+  group: deploy-production
   cancel-in-progress: false
 
 jobs:
@@ -53,25 +43,14 @@ jobs:
     steps:
       - id: set
         env:
-          REF: ${{ github.event.inputs.target || github.ref_name }}
+          REF: ${{ github.ref_name }}
         run: |
           case "$REF" in
-            staging)
-              echo "env=staging" >> "$GITHUB_OUTPUT"
-              echo "branch=staging" >> "$GITHUB_OUTPUT"
-              echo "app_dir=/home/mcp/apps/staging" >> "$GITHUB_OUTPUT"
-              echo "health_url=https://s-mcp.controleonline.com/health" >> "$GITHUB_OUTPUT"
-              ;;
             master)
               echo "env=master" >> "$GITHUB_OUTPUT"
               echo "branch=master" >> "$GITHUB_OUTPUT"
               echo "app_dir=/home/mcp/apps/production" >> "$GITHUB_OUTPUT"
               echo "health_url=https://mcp.controleonline.com/health" >> "$GITHUB_OUTPUT"
-              ;;
-            dev)
-              # dev is the integration branch; api-mcp has no dev host (QA reviews the PR).
-              echo "env=none" >> "$GITHUB_OUTPUT"
-              echo "::notice::api-mcp has no dev environment; nothing to deploy for dev"
               ;;
             *)
               echo "Unsupported target: $REF" >&2; exit 1 ;;
@@ -80,9 +59,8 @@ jobs:
   deploy:
     name: "2 · Deploy"
     needs: configure
-    if: needs.configure.outputs.env != 'none'
     runs-on: ubuntu-latest
-    environment: ${{ needs.configure.outputs.env == 'master' && 'production' || 'staging' }}
+    environment: production
     steps:
       - name: Validate required secrets
         run: |
@@ -127,13 +105,12 @@ jobs:
               echo "Branch moved during the deploy: host $HEAD_SHA, run $DEPLOY_SHA" >&2
               exit 1
             fi
-            # composer.lock lives only on the host: refresh our own packages when their pins change.
+            # composer.lock lives only on the host: refresh it when composer.json changes.
             if ! composer validate --no-check-publish --no-interaction >/dev/null 2>&1; then
-              composer update 'controleonline/*' --no-interaction --no-progress --no-scripts --optimize-autoloader
+              composer update --no-dev --no-interaction --no-progress --no-scripts --optimize-autoloader
             fi
-            composer install --no-interaction --no-progress --optimize-autoloader --no-scripts
+            composer install --no-dev --no-interaction --no-progress --optimize-autoloader --no-scripts
             php bin/console cache:clear --no-interaction
-            php bin/console assets:install public --no-interaction
             echo "Deployed $HEAD_SHA to $APP_DIR"
 
       - name: Health check
