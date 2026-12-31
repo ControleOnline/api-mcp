@@ -1,11 +1,11 @@
 {
-  "version": "0.1.0",
+  "version": "0.1.1",
   "rc": 1,
-  "branch": "rc/0.1.0-rc.1",
-  "baseMaster": "6dd256719708518b1de3e2134b46ff1c10537a19",
-  "tasks": [277],
-  "taskRepository": "ControleOnline/api-platform-mcp",
+  "branch": "rc/0.1.1-rc.1",
+  "baseMaster": "f2d61f7ed1827760f29081a781a1608b96fcc3f4",
+  "tasks": [1144],
+  "taskRepository": "ControleOnline/api-community",
   "frozen": true,
-  "repositories": { "ControleOnline/api-mcp": "7c719e3ab4c13606af7acd651e3f9e950c807a24" },
-  "composition": { "task-277": ["4cf436bb53d1fcc29cc2c625e098c9876efcbad8"] }
+  "repositories": { "ControleOnline/api-mcp": "f2d61f7ed1827760f29081a781a1608b96fcc3f4" },
+  "composition": { "task-1144": ["480fbcad655c2a1fc8d6e42f27aa3fc2940d403e"] }
 }
