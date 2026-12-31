@@ -23,8 +23,6 @@ api_platform:
             - "%kernel.project_dir%/vendor/controleonline/queue/src/Resource"
             - "%kernel.project_dir%/vendor/controleonline/tasks/src/Entity"
             - "%kernel.project_dir%/vendor/controleonline/tasks/src/Resource"
-            - "%kernel.project_dir%/vendor/controleonline/ead/src/Entity"
-            - "%kernel.project_dir%/vendor/controleonline/ead/src/Resource"
             - "%kernel.project_dir%/vendor/controleonline/contract/src/Entity"
             - "%kernel.project_dir%/vendor/controleonline/contract/src/Resource"
             - "%kernel.project_dir%/vendor/controleonline/report/src/Entity"

@@ -1,0 +1,30 @@
+# The server's .env.local overrides the defaults below. This service needs no database and no secret of the API.
+parameters:
+    env(MCP_API_URL): 'https://api.controleonline.com'
+    env(OAUTH_AUTHORIZATION_SERVER): 'https://api.controleonline.com'
+    env(OAUTH_RESOURCE): 'https://mcp.controleonline.com'
+
+framework:
+    http_method_override: false
+    handle_all_throwables: true
+    php_errors:
+        log: true
+    http_client:
+        enabled: true
+    cache:
+        app: cache.adapter.filesystem
+
+healthcheck:
+    version: '%env(default::HEALTHCHECK_VERSION)%'
+
+monolog:
+    handlers:
+        main:
+            type: rotating_file
+            path: '%kernel.logs_dir%/%kernel.environment%.log'
+            level: warning
+            max_files: 14
+
+when@test:
+    framework:
+        test: true
