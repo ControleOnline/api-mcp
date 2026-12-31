@@ -12,9 +12,9 @@
 #   user:     mcp (key-only login), apps under /home/mcp/apps/<env>
 #   config:   /home/mcp/apps/<env>/.env.local lives on the server; the deploy fails if
 #             it is missing (contract: docs/technical/mcp-service-hosting.md)
-#   database: own MySQL control database (Kim, 23/12) holding the `tenancies`/`servers`
-#             registry; tenant data stays in the tenant databases. No migrations run
-#             here: tenant schema migrations belong to api-community.
+#   database: the platform `tenancies`/`servers` registry, shared with api-community; the
+#             MCP has no registry of its own. No migrations run here: tenant schema
+#             migrations belong to api-community.
 #
 # OAuth and discovery need no per-host setting: the issuer and the protected resource
 # come from the request host, so https://mcp.controleonline.com/.well-known/* answers
@@ -126,6 +126,10 @@ jobs:
             if [ "$HEAD_SHA" != "$DEPLOY_SHA" ]; then
               echo "Branch moved during the deploy: host $HEAD_SHA, run $DEPLOY_SHA" >&2
               exit 1
+            fi
+            # composer.lock lives only on the host: refresh our own packages when their pins change.
+            if ! composer validate --no-check-publish --no-interaction >/dev/null 2>&1; then
+              composer update 'controleonline/*' --no-interaction --no-progress --no-scripts --optimize-autoloader
             fi
             composer install --no-interaction --no-progress --optimize-autoloader --no-scripts
             php bin/console cache:clear --no-interaction

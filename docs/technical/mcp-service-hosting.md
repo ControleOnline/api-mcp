@@ -48,22 +48,20 @@ The deploy fails when `/home/mcp/apps/<env>/.env.local` is missing. Keys:
 | `MANAGER_APP` | the manager URL that hosts the OAuth consent screen (same as api-community) |
 | `MULTI_TENANCY` | `1` |
 | `TENANCY_SECRET` | same value as api-community, because it decrypts the tenant credentials stored in `servers` |
-| `DATABASE_*` | the MCP's **own** control database (see below) |
+| `DATABASE_*` | the platform registry, read-only user (see below) |
+| `TENANCY_LOCALHOST_HOST` | real address of the database server. The registry says `localhost` for tenants stored next to the main API, and this service runs on another machine |
+| `TRUSTED_HOSTS` | must match this host. A value copied from api-community answers 400 |
 | `APP_TIMEZONE`, `CORS_ALLOW_ORIGIN`, `LOCK_DSN`, `MESSENGER_TRANSPORT_DSN`, `MAILER_DSN` | same meaning as api-community; `LOCK_DSN=flock` is enough on one node |
 
 ## Database
 
-Kim (23/12): every fork of the service split has its **own database**. For api-mcp that is
-the default (control) connection, for example `control2_mcp` on the production MariaDB.
-vps66769 (191.252.92.186) is already on the Remote MySQL allow list. It holds the
-multi-tenancy registry (`tenancies`, `servers`), with a dedicated MySQL user that is not the
-api-community one.
+The MCP uses the same multi-tenancy registry (`tenancies`, `servers`) as api-community. It has no
+registry of its own: the separate `control2_mcp` database was dropped on 2026-12-30.
+vps66769 (191.252.92.186) is on the Remote MySQL allow list.
 
 - `tenancies` needs a row for `mcp.controleonline.com` (and `s-mcp…`) pointing at the
   Controle Online tenant. Bare `/mcp`, `/health` and `/.well-known/*` resolve the tenant from the
   request host. An unknown host returns `404 Tenant not found`.
-- Tenants reachable through `/mcp/{domain}` need their `app_host` rows copied from the
-  api-community registry. A tenant missing from the MCP registry gets a 404 on this host only.
 - Tenant data (orders, products, `oauth_refresh_tokens`, …) stays in the tenant databases.
   No migrations run from this repo: the tenant schema belongs to api-community.
 
