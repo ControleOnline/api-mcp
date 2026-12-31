@@ -1,5 +1,0 @@
-# Settings of this fork (docs/technical/mcp-service-hosting.md). The server's .env.local overrides the defaults.
-parameters:
-    # Tokens are issued by the API; this service only validates the ones meant for it (api-platform-users).
-    env(OAUTH_AUTHORIZATION_SERVER): 'https://api.controleonline.com'
-    env(OAUTH_RESOURCE): 'https://mcp.controleonline.com'

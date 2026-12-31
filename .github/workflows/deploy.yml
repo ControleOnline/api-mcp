@@ -12,9 +12,7 @@
 #   user:     mcp (key-only login), apps under /home/mcp/apps/production
 #   config:   /home/mcp/apps/production/.env.local lives on the server; the deploy fails if
 #             it is missing (contract: docs/technical/mcp-service-hosting.md)
-#   database: the platform `tenancies`/`servers` registry, shared with api-community; the
-#             MCP has no registry of its own. No migrations run here: tenant schema
-#             migrations belong to api-community.
+#   database: none. Everything comes from the API over HTTP.
 #
 # There is only production: pushes to master deploy to https://mcp.controleonline.com/.
 #
@@ -107,13 +105,12 @@ jobs:
               echo "Branch moved during the deploy: host $HEAD_SHA, run $DEPLOY_SHA" >&2
               exit 1
             fi
-            # composer.lock lives only on the host: refresh our own packages when their pins change.
+            # composer.lock lives only on the host: refresh it when composer.json changes.
             if ! composer validate --no-check-publish --no-interaction >/dev/null 2>&1; then
-              composer update 'controleonline/*' --no-interaction --no-progress --no-scripts --optimize-autoloader
+              composer update --no-dev --no-interaction --no-progress --no-scripts --optimize-autoloader
             fi
-            composer install --no-interaction --no-progress --optimize-autoloader --no-scripts
+            composer install --no-dev --no-interaction --no-progress --optimize-autoloader --no-scripts
             php bin/console cache:clear --no-interaction
-            php bin/console assets:install public --no-interaction
             echo "Deployed $HEAD_SHA to $APP_DIR"
 
       - name: Health check

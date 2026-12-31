@@ -6,7 +6,22 @@ Source: [api-platform-mcp#277](https://github.com/ControleOnline/api-platform-mc
 `https://mcp.controleonline.com/` ([api-community#1144](https://github.com/ControleOnline/api-community/issues/1144)).
 A deploy, restart or outage of the main API must not take the MCP down.
 
-## Public surface
+## What runs here
+
+Only the MCP protocol. There are no entities, business services, tenants or database: tools, permissions and data
+come from the API over HTTP, with the user's own token.
+
+```
+AI client --Bearer token--> mcp (/) --same token--> API: GET /api-catalog, then the operation itself
+```
+
+- One tool, `api`, with the actions `search`, `describe`, `read` and `write` (`write` only with the scope `mcp:write`).
+  `MCP_SPLIT_WRITE_TOOL=1` moves the writes to a second tool, `api_write`, so clients can approve reads once and still
+  confirm each write.
+- The catalog has what the user may use, and is kept for 60 seconds per token. The API checks every call.
+- The API must list this service in `OAUTH_EXTERNAL_RESOURCES`; it limits these tokens to the catalog, the consented
+  scopes and the user's own companies.
+- New operations are published in the API, by the module that owns them (`ApiCatalogContributorInterface`). Nothing changes here.
 
 | Path | Why |
 | --- | --- |
@@ -14,26 +29,29 @@ A deploy, restart or outage of the main API must not take the MCP down.
 | `/.well-known/oauth-protected-resource` | Required by the protocol: tells the client to authenticate at the API |
 | `/health` | Monitoring |
 
-Everything else is a 404 (`App\Mcp\McpOnlySubscriber`, covered by `tests/Mcp`). The API routes stay
-registered on purpose: the `api_*` tools call them as sub-requests with the caller's permissions.
+Everything else is a 404: no other route exists (`App\Mcp\McpKernel`, covered by `tests/Mcp`).
+
+| Variable | Default |
+| --- | --- |
+| `MCP_API_URL` | `https://api.controleonline.com` |
+| `OAUTH_AUTHORIZATION_SERVER` | `https://api.controleonline.com` |
+| `OAUTH_RESOURCE` | `https://mcp.controleonline.com` |
+| `MCP_SPLIT_WRITE_TOOL` | `0` |
+
+The database and tenancy variables and the API secrets are not read any more.
 
 ## Modules
 
-`controleonline/mcp` uses common, people, users, tasks and integration directly; integration brings
-financial, orders, products, accounting, logistic, contract, queue, multi-tenancy, messages-sdk and
-whatsapp-sdk (service injection and Doctrine associations), so none of those can be removed. `report` is optional
-(two tools: operational insights and attendance). `ead`, `smoke-tests-playground` and `spc-sdk` are out.
+`controleonline/mcp` (its `src/Gateway`) and `controleonline/healthcheck-sdk`.
 
 ## Updating from api-community
 
 Run `bin/update-from-api-community` on a task branch: it merges the current `api-community` master as one
-snapshot commit, keeping a common ancestor for the next update. The full history is not here because GitHub blocks
-pushing old commits that contain secrets.
+snapshot commit, keeping a common ancestor for the next update. The inherited files are kept as they are and are not loaded.
 
-Files that belong to this fork, the only ones where a conflict is expected: `composer.json`,
-`config/bundles.php`, `config/packages/{doctrine_migrations,zz_vendor_api_platform_paths,zz_vendor_entity_paths,zz_mcp_service}.yaml`,
-`src/Mcp/`, `tests/Mcp/`, `bin/update-from-api-community`, `.github/workflows/deploy.yml`, `.release/`, `README.md` and this document. In a
-`composer.json` conflict, keep the upstream versions and leave the three removed modules out.
+Files that belong to this fork, the only ones where a conflict is expected: `composer.json`, `public/index.php`,
+`bin/console`, `config/mcp/`, `src/Mcp/`, `tests/Mcp/`, `phpunit.mcp.xml.dist`, `bin/update-from-api-community`,
+`.github/workflows/{deploy,pull-request-checks}.yml`, `.release/`, `README.md` and this document. Keep ours in all of them.
 
 ## Environment
 
