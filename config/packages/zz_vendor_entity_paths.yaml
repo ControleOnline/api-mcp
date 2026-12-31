@@ -68,12 +68,6 @@ doctrine:
                 dir: "%kernel.project_dir%/vendor/controleonline/tasks/src/Entity"
                 prefix: 'ControleOnline\Entity'
                 alias: ControleOnlineTasks
-            ControleOnlineEad:
-                is_bundle: false
-                type: attribute
-                dir: "%kernel.project_dir%/vendor/controleonline/ead/src/Entity"
-                prefix: 'ControleOnline\Entity'
-                alias: ControleOnlineEad
             ControleOnlineContract:
                 is_bundle: false
                 type: attribute

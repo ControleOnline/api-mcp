@@ -2,10 +2,41 @@
 
 Source: [api-platform-mcp#277](https://github.com/ControleOnline/api-platform-mcp/issues/277).
 
-`api-mcp` is a fork of `api-community` that serves the Controle Online MCP as a separate
-service. A deploy, restart or outage of the main API (`api.controleonline.com`) must not take
-the MCP down. The MCP code itself still comes from the `controleonline/mcp` and
-`controleonline/users` modules, so both hosts serve the same tools, OAuth and discovery.
+`api-mcp` is a fork of `api-community` that serves only the Controle Online MCP, at
+`https://mcp.controleonline.com/` ([api-community#1144](https://github.com/ControleOnline/api-community/issues/1144)).
+A deploy, restart or outage of the main API must not take the MCP down.
+
+## Public surface
+
+| Path | Why |
+| --- | --- |
+| `/` | The MCP (GET discovery, POST JSON-RPC) |
+| `/.well-known/oauth-protected-resource` | Required by the protocol: tells the client to authenticate at the API |
+| `/health` | Monitoring |
+
+Everything else is a 404 (`App\Mcp\McpOnlySubscriber`, covered by `tests/Mcp`). The API routes stay
+registered on purpose: the `api_*` tools call them as sub-requests with the caller's permissions.
+
+## Modules
+
+`controleonline/mcp` uses common, people, users, tasks and integration directly; integration brings
+financial, orders, products, accounting, logistic, contract, queue, multi-tenancy, messages-sdk and
+whatsapp-sdk (service injection and Doctrine associations), so none of those can be removed. `report` is optional
+(two tools: operational insights and attendance). `ead`, `smoke-tests-playground` and `spc-sdk` are out.
+
+## Updating from api-community
+
+The history is linked to `api-community`, so its `master` merges normally:
+
+```
+git remote add upstream https://github.com/ControleOnline/api-community.git
+git fetch upstream master && git merge upstream/master
+```
+
+Files that belong to this fork, the only ones where a conflict is expected: `composer.json`,
+`config/bundles.php`, `config/packages/{doctrine_migrations,zz_vendor_api_platform_paths,zz_vendor_entity_paths,zz_mcp_service}.yaml`,
+`src/Mcp/`, `tests/Mcp/`, `.github/workflows/deploy.yml`, `.release/`, `README.md` and this document. In a
+`composer.json` conflict, keep the upstream versions and leave the three removed modules out.
 
 ## Environments
 
@@ -26,7 +57,7 @@ the MCP down. The MCP code itself still comes from the `controleonline/mcp` and
   every other app, so a restart of another pool does not affect the MCP.
 - nginx vhost per host, `root /home/mcp/apps/<env>/public`, front controller `index.php` on the
   `mcp` socket, `/.well-known/acme-challenge/` served from `/var/www/html`, TLS by certbot.
-  Do **not** proxy `/.well-known/oauth-*`. Symfony serves it (see OAuth below).
+  Do **not** serve `/.well-known/oauth-*` from nginx. Symfony answers it.
 - SSH to vps66769 is open only from the gateway. The workflow jumps with the password jump user
   (`staging`, TeamPass item 49), because the key-only jump users don't accept passwords.
 
@@ -43,42 +74,30 @@ The deploy fails when `/home/mcp/apps/<env>/.env.local` is missing. Keys:
 | Key | Value |
 | --- | --- |
 | `APP_ENV` | `prod` |
-| `APP_SECRET` | own random secret. OAuth codes and access tokens are signed with `kernel.secret`, and the issuer differs anyway, so tokens never cross hosts |
+| `APP_SECRET` | **same value as api-community**: the API signs the access tokens (HS256) and this service validates them |
+| `OAUTH_AUTHORIZATION_SERVER`, `OAUTH_RESOURCE` | default `https://api.controleonline.com` and `https://mcp.controleonline.com`; staging must set its own pair |
+| `TENANCY_LOCALHOST_HOST` | real host of the servers registered as `localhost` (the main API machine) |
 | `APP_DOMAIN` | `mcp.controleonline.com` (`s-mcp…` on staging). Fallback issuer only |
-| `MANAGER_APP` | the manager URL that hosts the OAuth consent screen (same as api-community) |
 | `MULTI_TENANCY` | `1` |
 | `TENANCY_SECRET` | same value as api-community, because it decrypts the tenant credentials stored in `servers` |
-| `DATABASE_*` | the MCP's **own** control database (see below) |
+| `DATABASE_*` | the platform's multi-tenancy registry |
 | `APP_TIMEZONE`, `CORS_ALLOW_ORIGIN`, `LOCK_DSN`, `MESSENGER_TRANSPORT_DSN`, `MAILER_DSN` | same meaning as api-community; `LOCK_DSN=flock` is enough on one node |
 
 ## Database
 
-Kim (23/12): every fork of the service split has its **own database**. For api-mcp that is
-the default (control) connection, for example `control2_mcp` on the production MariaDB.
-vps66769 (191.252.92.186) is already on the Remote MySQL allow list. It holds the
-multi-tenancy registry (`tenancies`, `servers`), with a dedicated MySQL user that is not the
-api-community one.
+The MCP has no registry of its own: it reads the same `tenancies`/`servers` as the API. A row for
+`mcp.controleonline.com` (and `s-mcp…`) must point at the server of the tenant it serves. The URL has no tenant
+segment, so this host serves only that tenant. No migrations run from this repo.
 
-- `tenancies` needs a row for `mcp.controleonline.com` (and `s-mcp…`) pointing at the
-  Controle Online tenant. Bare `/mcp`, `/health` and `/.well-known/*` resolve the tenant from the
-  request host. An unknown host returns `404 Tenant not found`.
-- Tenants reachable through `/mcp/{domain}` need their `app_host` rows copied from the
-  api-community registry. A tenant missing from the MCP registry gets a 404 on this host only.
-- Tenant data (orders, products, `oauth_refresh_tokens`, …) stays in the tenant databases.
-  No migrations run from this repo: the tenant schema belongs to api-community.
+## Authentication
 
-## OAuth and discovery
+This service has no login and issues no token. The client reads `/.well-known/oauth-protected-resource`, signs in at
+the API (consent on the frontend) and gets a token whose issuer is the API and whose audience is
+`https://mcp.controleonline.com`. Any other issuer or audience is refused here, and the API refuses tokens meant for
+this service. On the API, `OAUTH_EXTERNAL_RESOURCES=https://mcp.controleonline.com` enables it.
 
-No code change is needed. `OAuthProtectedResource::getIssuer()` (api-platform-users) builds the
-issuer from the request host (`DomainService::getMainDomain()`). So on the new host:
-
-- `https://mcp.controleonline.com/.well-known/oauth-authorization-server` → issuer `https://mcp.controleonline.com`
-- `https://mcp.controleonline.com/.well-known/oauth-protected-resource/mcp` → resource `https://mcp.controleonline.com/mcp`
-- `https://api.controleonline.com/mcp` keeps working unchanged until the connectors migrate.
-
-A connector moves by changing its URL to `https://mcp.controleonline.com/mcp[/<tenant>]` and
-signing in again. Tokens issued by one host are rejected by the other because `iss`/`aud`
-differ.
+A revoked access token may still be accepted here until it expires (15 minutes at most): the revocation list is a
+local cache of the API. Refresh is refused at once.
 
 ## Monitoring (C3PO)
 
